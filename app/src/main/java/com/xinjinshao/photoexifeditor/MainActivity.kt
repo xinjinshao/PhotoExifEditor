@@ -62,6 +62,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -459,13 +462,22 @@ private fun MapPickerDialog(data: ExifData, onDismiss: () -> Unit, onSelect: (Do
         if (Places.isInitialized()) Places.createClient(context) else null
     }
     val scope = rememberCoroutineScope()
-    AlertDialog(
+    Dialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.map_title)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Card(
+            modifier = Modifier.fillMaxWidth().padding(24.dp),
+            colors = CardDefaults.cardColors(containerColor = Surface),
+            shape = RoundedCornerShape(28.dp),
+        ) {
+            Column(
+                Modifier.padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(stringResource(R.string.map_title), style = MaterialTheme.typography.headlineSmall)
                 Row(
-                    Modifier.fillMaxWidth(),
+                    Modifier.fillMaxWidth().zIndex(2f),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -499,7 +511,7 @@ private fun MapPickerDialog(data: ExifData, onDismiss: () -> Unit, onSelect: (Do
                     ) { Text(if (searching) stringResource(R.string.searching) else stringResource(R.string.search)) }
                 }
                 searchMessage?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-                suggestions.forEach { suggestion ->
+                suggestions.take(3).forEach { suggestion ->
                     SecondaryPanelButton(
                         enabled = !searching,
                         onClick = {
@@ -517,7 +529,7 @@ private fun MapPickerDialog(data: ExifData, onDismiss: () -> Unit, onSelect: (Do
                                 }
                             }
                         },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().zIndex(2f),
                     ) {
                         Column(Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
                             Text(suggestion.title, style = MaterialTheme.typography.bodyMedium)
@@ -529,17 +541,27 @@ private fun MapPickerDialog(data: ExifData, onDismiss: () -> Unit, onSelect: (Do
                         Text(stringResource(R.string.select_place), style = MaterialTheme.typography.labelMedium)
                     }
                 }
-                OsmMapView(selected, onPoint = { selected = it })
+                OsmMapView(selected, onPoint = { selected = it }, modifier = Modifier.fillMaxWidth().height(360.dp).zIndex(0f))
                 Text("${"%.6f".format(selected.latitude)}, ${"%.6f".format(selected.longitude)}")
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    PanelTextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+                    PanelTextButton(onClick = { onSelect(selected.latitude, selected.longitude) }) { Text(stringResource(R.string.use_location)) }
+                }
             }
-        },
-        confirmButton = { PanelTextButton(onClick = { onSelect(selected.latitude, selected.longitude) }) { Text(stringResource(R.string.use_location)) } },
-        dismissButton = { PanelTextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
-    )
+        }
+    }
 }
 
 @Composable
-private fun OsmMapView(focusPoint: LatLng, onPoint: (LatLng) -> Unit) {
+private fun OsmMapView(
+    focusPoint: LatLng,
+    onPoint: (LatLng) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val mapView = remember {
@@ -569,7 +591,7 @@ private fun OsmMapView(focusPoint: LatLng, onPoint: (LatLng) -> Unit) {
     }
     AndroidView(
         factory = { mapView },
-        modifier = Modifier.fillMaxWidth().height(360.dp),
+        modifier = modifier,
         update = { map ->
             val point = GeoPoint(focusPoint.latitude, focusPoint.longitude)
             map.overlays.clear()
