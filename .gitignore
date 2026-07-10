@@ -1,0 +1,9 @@
+*.iml
+.gradle/
+.kotlin/
+.idea/
+local.properties
+build/
+**/build/
+.DS_Store
+.codex-remote-attachments/
