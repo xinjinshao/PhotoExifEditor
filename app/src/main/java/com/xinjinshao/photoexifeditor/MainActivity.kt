@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -52,6 +53,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -564,6 +566,7 @@ private fun OsmMapView(
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val currentOnPoint = rememberUpdatedState(onPoint)
     val mapView = remember {
         MapView(context).apply {
             setTileSource(TileSourceFactory.MAPNIK)
@@ -572,6 +575,33 @@ private fun OsmMapView(
             maxZoomLevel = 19.0
             controller.setZoom(MapDefaultZoom.toDouble())
         }
+    }
+    val marker = remember(mapView) {
+        Marker(mapView).apply {
+            setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+            isDraggable = true
+            setOnMarkerDragListener(
+                object : Marker.OnMarkerDragListener {
+                    override fun onMarkerDrag(marker: Marker?) = Unit
+                    override fun onMarkerDragStart(marker: Marker?) = Unit
+                    override fun onMarkerDragEnd(marker: Marker?) {
+                        marker?.position?.let { currentOnPoint.value(LatLng(it.latitude, it.longitude)) }
+                    }
+                },
+            )
+        }
+    }
+    val mapEventsOverlay = remember(mapView) {
+        MapEventsOverlay(
+            object : MapEventsReceiver {
+                override fun singleTapConfirmedHelper(point: GeoPoint): Boolean {
+                    currentOnPoint.value(LatLng(point.latitude, point.longitude))
+                    return true
+                }
+
+                override fun longPressHelper(point: GeoPoint): Boolean = false
+            },
+        )
     }
     DisposableEffect(lifecycle, mapView) {
         val observer = LifecycleEventObserver { _, event ->
@@ -583,51 +613,32 @@ private fun OsmMapView(
             }
         }
         lifecycle.addObserver(observer)
+        if (!mapView.overlays.contains(mapEventsOverlay)) mapView.overlays.add(mapEventsOverlay)
+        if (!mapView.overlays.contains(marker)) mapView.overlays.add(marker)
         mapView.onResume()
         onDispose {
             lifecycle.removeObserver(observer)
             mapView.onPause()
         }
     }
-    AndroidView(
-        factory = { mapView },
-        modifier = modifier,
-        update = { map ->
-            val point = GeoPoint(focusPoint.latitude, focusPoint.longitude)
-            map.overlays.clear()
-            map.overlays.add(
-                MapEventsOverlay(
-                    object : MapEventsReceiver {
-                        override fun singleTapConfirmedHelper(point: GeoPoint): Boolean {
-                            onPoint(LatLng(point.latitude, point.longitude))
-                            return true
-                        }
-
-                        override fun longPressHelper(point: GeoPoint): Boolean = false
-                    },
-                ),
-            )
-            map.overlays.add(
-                Marker(map).apply {
-                    position = point
-                    setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
-                    isDraggable = true
-                    setOnMarkerDragListener(
-                        object : Marker.OnMarkerDragListener {
-                            override fun onMarkerDrag(marker: Marker?) = Unit
-                            override fun onMarkerDragStart(marker: Marker?) = Unit
-                            override fun onMarkerDragEnd(marker: Marker?) {
-                                marker?.position?.let { onPoint(LatLng(it.latitude, it.longitude)) }
-                            }
-                        },
-                    )
-                },
-            )
-            map.controller.setCenter(point)
-            if (map.zoomLevelDouble < MapDefaultZoom) map.controller.setZoom(MapDefaultZoom.toDouble())
-            map.invalidate()
-        },
-    )
+    LaunchedEffect(focusPoint.latitude, focusPoint.longitude) {
+        val point = GeoPoint(focusPoint.latitude, focusPoint.longitude)
+        marker.position = point
+        mapView.controller.setCenter(point)
+        if (mapView.zoomLevelDouble < MapDefaultZoom) mapView.controller.setZoom(MapDefaultZoom.toDouble())
+        mapView.invalidate()
+    }
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(SurfaceVariant),
+    ) {
+        AndroidView(
+            factory = { mapView },
+            modifier = Modifier.fillMaxSize(),
+            update = { it.invalidate() },
+        )
+    }
 }
 
 private suspend fun searchLocations(
