@@ -1,66 +1,31 @@
-# Photo EXIF Editor
+# PhotoExifEditor
 
-Photo EXIF Editor is a Kotlin + Jetpack Compose Android app for reading and editing photo metadata. It focuses on the EXIF fields people most often need to fix: date taken, GPS location, camera make/model, and image description.
+一个使用 Kotlin 与 Jetpack Compose 编写的 Android 照片 EXIF 编辑器，界面风格参考 WallpaperChanger。
 
-## App guide
+## 功能
 
-| Start with photos | Edit EXIF fields |
-|---|---|
-| ![Start with photos](AppGuide/01-select-photo.png) | ![Edit EXIF fields](AppGuide/02-edit-exif.png) |
+- 通过系统文件选择器编辑单张照片。
+- 选择文件夹后按文件名载入第一张照片，并可将改动批量应用到该文件夹的全部照片。
+- 编辑拍摄时间、GPS 坐标、相机品牌、型号和图片描述。
+- 在应用内 Google 地图点击选点并回填 GPS。
+- 支持简体中文和英文，跟随系统语言自动切换。
+- 使用 Storage Access Framework，不请求宽泛的存储权限。
 
-| Pick GPS on a map | Apply changes in bulk |
-|---|---|
-| ![Pick GPS on a map](AppGuide/03-map-gps.png) | ![Apply changes in bulk](AppGuide/04-batch-apply.png) |
+## 构建
 
-## Features
-
-- Select a single image with Android's system file picker and edit its EXIF metadata.
-- Select a folder, automatically load the first photo by file name, and optionally apply selected metadata changes to every photo in that folder.
-- Batch mode lets the user choose which EXIF fields should be applied, so unchecked fields stay unchanged.
-- Edit date taken using the consistent `yyyy-MM-dd HH:mm:ss` format.
-- Edit GPS coordinates manually or choose a point on the in-app map.
-- Search places when choosing GPS location. The app can use Google Places when a key is configured, and falls back to OpenStreetMap/Nominatim plus Android geocoding.
-- Uses an OpenStreetMap-based native map view for stable in-app map display.
-- Supports English and Simplified Chinese, following the system language.
-- Uses Android Storage Access Framework instead of broad storage permissions.
-
-## Tech stack
-
-- Kotlin
-- Jetpack Compose
-- AndroidX ExifInterface
-- osmdroid / OpenStreetMap map view
-- Google Places SDK for optional place search
-- Storage Access Framework
-
-## Build
-
-1. Open the project with Android Studio and use JDK 17.
-2. Make sure `local.properties` contains your Android SDK path:
+1. 使用 Android Studio 打开项目，使用 JDK 17。
+2. 在 Google Cloud Console 启用 **Maps SDK for Android** 并创建 Android API Key。
+3. 在不提交到 Git 的 `local.properties` 中加入：
 
    ```properties
    sdk.dir=C\:\\Users\\your-name\\AppData\\Local\\Android\\Sdk
-   ```
-
-3. Optional: configure Google Places search by adding a Maps/Places API key:
-
-   ```properties
    MAPS_API_KEY=your_api_key
    ```
 
-   Without this key, the app still works and the map still displays. Place search will use the fallback providers.
+4. 运行 `./gradlew assembleDebug`（Windows 使用 `gradlew.bat assembleDebug`）。
 
-4. Build:
+没有配置 Key 时，EXIF 编辑功能仍可使用，但地图底图不会加载。
 
-   ```powershell
-   .\gradlew.bat assembleDebug
-   ```
+## 文件格式说明
 
-## Notes about writable image formats
-
-AndroidX ExifInterface can read multiple image formats, but write support depends on the format and the document provider. JPEG is the safest target for EXIF editing. PNG and WebP support may vary by Android version and provider. Folder batch operations report how many photos were actually updated.
-
-## Repository assets
-
-- `AppGuide/` contains promotional guide images for README and Google Play listing material.
-- `artwork/` contains the launcher icon source images.
+AndroidX ExifInterface 可读取多种图片格式，但当前稳定支持写入 JPEG、PNG 与 WebP。不同相册或云盘提供方也可能只授予只读权限；批量操作会报告实际成功数量。
